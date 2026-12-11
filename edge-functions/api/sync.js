@@ -6,11 +6,13 @@ const DAILY_NEW_SPACE_LIMIT = 100;
 const MAX_TOTAL_USERS = 2000;
 const USER_COUNT_KV_KEY = 'meta:sync_user_count';
 
-function getClientIpKey(request) {
-  const ip =
-    request.headers.get('eo-connecting-ip') ||
-    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    'anon';
+function getClientIpKey(request, context) {
+  const raw =
+    request?.eo?.clientIp ||
+    context?.eo?.clientIp ||
+    context?.clientIp ||
+    '';
+  const ip = typeof raw === 'string' && raw.trim() ? raw.trim() : 'anon';
   return ip.replace(/[^a-zA-Z0-9._:-]/g, '_');
 }
 
@@ -185,7 +187,7 @@ export async function onRequestPut(context) {
       }
       nextTotalUsers = totalUsers + 1;
 
-      ipLimitKey = `rl:sync-new:${getClientIpKey(context.request)}:${getTodayKey()}`;
+      ipLimitKey = `rl:sync-new:${getClientIpKey(context.request, context)}:${getTodayKey()}`;
       const ipCount = Number(await kv.get(ipLimitKey)) || 0;
       if (ipCount >= DAILY_NEW_SPACE_LIMIT) {
         return jsonResponse(
@@ -261,7 +263,7 @@ export async function onRequestPost(context) {
   }
 
   try {
-    const ipLimitKey = `rl:sync-new:${getClientIpKey(context.request)}:${getTodayKey()}`;
+    const ipLimitKey = `rl:sync-new:${getClientIpKey(context.request, context)}:${getTodayKey()}`;
     const ipCount = Number(await kv.get(ipLimitKey)) || 0;
     if (ipCount >= DAILY_NEW_SPACE_LIMIT) {
       return jsonResponse(

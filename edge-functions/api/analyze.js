@@ -42,15 +42,17 @@ function getTodayUtc8() {
   return now.toISOString().slice(0, 10);
 }
 
-function getClientRateId(request) {
+function getClientRateId(request, context) {
   const syncKey = (request.headers.get('x-sync-key') || '').trim().toLowerCase();
   if (/^[a-f0-9]{64}$/i.test(syncKey)) {
     return `sk_${syncKey.slice(0, 16)}`;
   }
-  const ip =
-    request.headers.get('eo-connecting-ip') ||
-    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    'anon';
+  const raw =
+    request?.eo?.clientIp ||
+    context?.eo?.clientIp ||
+    context?.clientIp ||
+    '';
+  const ip = typeof raw === 'string' && raw.trim() ? raw.trim() : 'anon';
   return `ip_${ip.replace(/[^a-zA-Z0-9._:-]/g, '_')}`;
 }
 
@@ -95,7 +97,7 @@ export async function onRequestPost(context) {
   let nextCount = 0;
 
   if (byok.mode === 'server' && kv) {
-    const clientId = getClientRateId(context.request);
+    const clientId = getClientRateId(context.request, context);
     rateKey = `rl:${clientId}:${getTodayUtc8()}`;
     try {
       const currentRaw = await kv.get(rateKey);
